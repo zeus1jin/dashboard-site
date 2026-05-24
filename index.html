@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AppSheet 데이터 대시보드</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --panel: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --line: #e5e7eb;
+      --primary: #2563eb;
+      --primary-dark: #1e40af;
+      --success: #16a34a;
+      --warning: #f59e0b;
+      --danger: #dc2626;
+      --shadow: 0 18px 40px rgba(15, 23, 42, 0.08);
+      --radius: 20px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", Arial, sans-serif;
+      background: linear-gradient(135deg, #eef4ff 0%, #f8fafc 45%, #eefdf6 100%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .wrap {
+      width: min(1280px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 32px 0 56px;
+    }
+
+    .hero {
+      display: flex;
+      justify-content: space-between;
+      gap: 24px;
+      align-items: flex-end;
+      padding: 28px;
+      border-radius: 28px;
+      color: #ffffff;
+      background: radial-gradient(circle at top left, #60a5fa 0, transparent 34%), linear-gradient(135deg, #0f172a 0%, #1e3a8a 54%, #2563eb 100%);
+      box-shadow: var(--shadow);
+      margin-bottom: 24px;
+    }
+
+    .hero h1 {
+      margin: 0 0 10px;
+      font-size: clamp(28px, 4vw, 44px);
+      letter-spacing: -0.04em;
+    }
+
+    .hero p {
+      margin: 0;
+      color: rgba(255, 255, 255, 0.78);
+      line-height: 1.6;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 10px;
+      min-width: 210px;
+    }
+
+    .btn {
+      border: 0;
+      border-radius: 999px;
+      background: #ffffff;
+      color: var(--primary-dark);
+      font-weight: 800;
+      padding: 12px 18px;
+      cursor: pointer;
+      box-shadow: 0 12px 24px rgba(15, 23, 42, 0.18);
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .last-updated {
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.78);
+      text-align: right;
+    }
+
+    .status {
+      display: none;
+      padding: 14px 16px;
+      border-radius: 16px;
+      margin-bottom: 18px;
+      background: #fff7ed;
+      color: #9a3412;
+      border: 1px solid #fed7aa;
+      line-height: 1.6;
+    }
+
+    .status.show {
+      display: block;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .kpi-card {
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid rgba(226, 232, 240, 0.9);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+    }
+
+    .kpi-label {
+      color: var(--muted);
+      font-size: 14px;
+      margin-bottom: 10px;
+      font-weight: 700;
+    }
+
+    .kpi-value {
+      font-size: clamp(22px, 2.4vw, 32px);
+      font-weight: 900;
+      letter-spacing: -0.035em;
+      line-height: 1.1;
+    }
+
+    .kpi-sub {
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 10px;
+    }
+
+    .section-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 28px 0 14px;
+    }
+
+    .section-title h2 {
+      margin: 0;
+      font-size: 22px;
+      letter-spacing: -0.03em;
+    }
+
+    .section-title span {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .chart-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+
+    .chart-grid.three {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .panel {
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid rgba(226, 232, 240, 0.95);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      min-width: 0;
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .panel h3 {
+      margin: 0;
+      font-size: 17px;
+      letter-spacing: -0.02em;
+    }
+
+    .panel small {
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .chart-box {
+      position: relative;
+      height: 320px;
+    }
+
+    .chart-box.small {
+      height: 280px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 720px;
+      background: #ffffff;
+    }
+
+    th, td {
+      padding: 13px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--line);
+      white-space: nowrap;
+      font-size: 14px;
+    }
+
+    th {
+      background: #f8fafc;
+      color: #475569;
+      font-weight: 800;
+    }
+
+    td.num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 800;
+      background: #e0f2fe;
+      color: #075985;
+    }
+
+    .badge.danger {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .badge.warning {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    .badge.success {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .empty {
+      color: var(--muted);
+      padding: 24px;
+      text-align: center;
+      border: 1px dashed #cbd5e1;
+      border-radius: 16px;
+      background: #f8fafc;
+    }
+
+    .footer-note {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+      margin-top: 22px;
+      text-align: center;
+    }
+
+    @media (max-width: 980px) {
+      .kpi-grid,
+      .chart-grid,
+      .chart-grid.three {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .hero {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .hero-actions {
+        align-items: flex-start;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .wrap {
+        width: min(100% - 20px, 1280px);
+        padding-top: 16px;
+      }
+
+      .hero {
+        padding: 22px;
+      }
+
+      .kpi-grid,
+      .chart-grid,
+      .chart-grid.three {
+        grid-template-columns: 1fr;
+      }
+
+      .chart-box,
+      .chart-box.small {
+        height: 260px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="hero">
+      <div>
+        <h1>AppSheet 데이터 대시보드</h1>
+        <p>Google Sheets 데이터를 Apps Script 웹앱에서 불러와 매출, 입고, 출고, 재고 현황을 한 화면에 보여줍니다.</p>
+      </div>
+      <div class="hero-actions">
+        <button class="btn" id="reloadBtn" type="button">데이터 새로고침</button>
+        <div class="last-updated" id="lastUpdated">데이터를 불러오는 중...</div>
+      </div>
+    </section>
+
+    <div class="status" id="statusBox"></div>
+
+    <section class="kpi-grid" id="kpiGrid"></section>
+
+    <div class="section-title">
+      <h2>매출 분석</h2>
+      <span>Sales 시트 기준</span>
+    </div>
+
+    <section class="chart-grid">
+      <div class="panel">
+        <div class="panel-header">
+          <h3>월별 매출 추이</h3>
+          <small>판매금액</small>
+        </div>
+        <div class="chart-box"><canvas id="monthlySalesChart"></canvas></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h3>판매채널별 매출</h3>
+          <small>구성비</small>
+        </div>
+        <div class="chart-box"><canvas id="channelChart"></canvas></div>
+      </div>
+    </section>
+
+    <section class="chart-grid three">
+      <div class="panel">
+        <div class="panel-header">
+          <h3>카테고리별 매출</h3>
+          <small>TOP 기준</small>
+        </div>
+        <div class="chart-box small"><canvas id="categoryChart"></canvas></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h3>지역별 매출</h3>
+          <small>TOP 5</small>
+        </div>
+        <div class="chart-box small"><canvas id="regionChart"></canvas></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h3>재고 상태</h3>
+          <small>Inventory</small>
+        </div>
+        <div class="chart-box small"><canvas id="inventoryStatusChart"></canvas></div>
+      </div>
+    </section>
+
+    <div class="section-title">
+      <h2>상세 데이터</h2>
+      <span>최근 주문과 관리 필요 품목</span>
+    </div>
+
+    <section class="chart-grid">
+      <div class="panel">
+        <div class="panel-header">
+          <h3>판매금액 TOP 상품</h3>
+          <small>TOP 10</small>
+        </div>
+        <div class="table-wrap" id="topProductsTable"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h3>재고 관리 필요 품목</h3>
+          <small>위험/주의</small>
+        </div>
+        <div class="table-wrap" id="lowStockTable"></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <h3>최근 판매 내역</h3>
+        <small>최근 10건</small>
+      </div>
+      <div class="table-wrap" id="recentSalesTable"></div>
+    </section>
+
+    <p class="footer-note">
+      이 HTML 파일은 Netlify에 그대로 업로드해서 사용할 수 있습니다. 데이터는 Apps Script 웹앱 URL에서 JSONP 방식으로 불러옵니다.
+    </p>
+  </main>
+
+  <script>
+    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyTez1tM5uYyXRmDXegJ70eTEpElLwob_O1jXwfmh-UuvyePTIXoLAcNSNKV621y2GtJw/exec";
+
+    const chartInstances = {};
+
+    const chartColors = [
+      "#2563eb", "#16a34a", "#f59e0b", "#dc2626", "#7c3aed",
+      "#0891b2", "#db2777", "#65a30d", "#ea580c", "#475569"
+    ];
+
+    document.getElementById("reloadBtn").addEventListener("click", loadDashboard);
+
+    loadDashboard();
+
+    function jsonpRequest(action = "dashboard") {
+      return new Promise((resolve, reject) => {
+        const callbackName = "dashboardCallback_" + Date.now() + "_" + Math.floor(Math.random() * 100000);
+        const script = document.createElement("script");
+        const separator = WEB_APP_URL.includes("?") ? "&" : "?";
+
+        window[callbackName] = function(data) {
+          cleanup();
+          resolve(data);
+        };
+
+        script.src = `${WEB_APP_URL}${separator}action=${encodeURIComponent(action)}&callback=${callbackName}&_=${Date.now()}`;
+        script.async = true;
+        script.onerror = function() {
+          cleanup();
+          reject(new Error("Apps Script 웹앱 데이터를 불러오지 못했습니다. 배포 권한과 URL을 확인하세요."));
+        };
+
+        const timer = setTimeout(() => {
+          cleanup();
+          reject(new Error("데이터 요청 시간이 초과되었습니다. Apps Script 웹앱 배포 상태를 확인하세요."));
+        }, 15000);
+
+        function cleanup() {
+          clearTimeout(timer);
+          delete window[callbackName];
+          if (script.parentNode) script.parentNode.removeChild(script);
+        }
+
+        document.body.appendChild(script);
+      });
+    }
+
+    async function loadDashboard() {
+      const reloadBtn = document.getElementById("reloadBtn");
+      const statusBox = document.getElementById("statusBox");
+
+      reloadBtn.disabled = true;
+      reloadBtn.textContent = "불러오는 중...";
+      statusBox.classList.remove("show");
+      statusBox.textContent = "";
+
+      try {
+        const data = await jsonpRequest("dashboard");
+
+        if (!data || data.ok === false) {
+          throw new Error(data && data.message ? data.message : "대시보드 데이터 형식이 올바르지 않습니다.");
+        }
+
+        renderDashboard(data);
+      } catch (error) {
+        statusBox.textContent = error.message;
+        statusBox.classList.add("show");
+        console.error(error);
+      } finally {
+        reloadBtn.disabled = false;
+        reloadBtn.textContent = "데이터 새로고침";
+      }
+    }
+
+    function renderDashboard(data) {
+      renderUpdatedAt(data);
+      renderKpis(data.kpi || {});
+      renderCharts(data.charts || {});
+      renderTables(data);
+    }
+
+    function renderUpdatedAt(data) {
+      const generatedAt = data.meta && data.meta.generatedAt ? data.meta.generatedAt : new Date().toISOString();
+      document.getElementById("lastUpdated").textContent = `최근 갱신: ${formatDateTime(generatedAt)}`;
+    }
+
+    function renderKpis(kpi) {
+      const cards = [
+        { label: "총 매출액", value: formatCurrency(kpi.totalRevenue), sub: "할인 반영 판매금액" },
+        { label: "총 판매 건수", value: formatNumber(kpi.totalSalesCount), sub: "Sales 주문 건수" },
+        { label: "총 판매수량", value: formatNumber(kpi.totalSalesQuantity), sub: "판매된 전체 수량" },
+        { label: "평균 주문금액", value: formatCurrency(kpi.averageOrderAmount), sub: "주문 1건당 평균" },
+        { label: "총 입고금액", value: formatCurrency(kpi.totalInboundAmount), sub: "Inbound 입고금액" },
+        { label: "총 입고 건수", value: formatNumber(kpi.totalInboundCount), sub: "Inbound 데이터 수" },
+        { label: "총 출고 건수", value: formatNumber(kpi.totalOutboundCount), sub: "Outbound 데이터 수" },
+        { label: "재고 관리 필요", value: formatNumber((kpi.reorderNeededCount || 0) + (kpi.inventoryWarningCount || 0)), sub: `위험 ${formatNumber(kpi.reorderNeededCount)}개 · 주의 ${formatNumber(kpi.inventoryWarningCount)}개` }
+      ];
+
+      document.getElementById("kpiGrid").innerHTML = cards.map(card => `
+        <article class="kpi-card">
+          <div class="kpi-label">${escapeHtml(card.label)}</div>
+          <div class="kpi-value">${card.value}</div>
+          <div class="kpi-sub">${escapeHtml(card.sub)}</div>
+        </article>
+      `).join("");
+    }
+
+    function renderCharts(charts) {
+      createLineChart("monthlySalesChart", charts.monthlySales || [], "month", "amount", "월별 매출");
+      createDoughnutChart("channelChart", charts.salesByChannel || [], "channel", "amount");
+      createBarChart("categoryChart", (charts.salesByCategory || []).slice(0, 8), "category", "amount", "카테고리별 매출");
+      createBarChart("regionChart", (charts.salesByRegion || []).slice(0, 5), "region", "amount", "지역별 매출");
+      createDoughnutChart("inventoryStatusChart", charts.inventoryStatus || [], "status", "count");
+    }
+
+    function createLineChart(canvasId, rows, labelKey, valueKey, label) {
+      const labels = rows.map(row => row[labelKey]);
+      const values = rows.map(row => Number(row[valueKey] || 0));
+
+      createChart(canvasId, {
+        type: "line",
+        data: {
+          labels,
+          datasets: [{
+            label,
+            data: values,
+            borderColor: chartColors[0],
+            backgroundColor: "rgba(37, 99, 235, 0.12)",
+            fill: true,
+            tension: 0.35,
+            pointRadius: 4,
+            pointHoverRadius: 6
+          }]
+        },
+        options: defaultChartOptions(true)
+      });
+    }
+
+    function createBarChart(canvasId, rows, labelKey, valueKey, label) {
+      const labels = rows.map(row => row[labelKey]);
+      const values = rows.map(row => Number(row[valueKey] || 0));
+
+      createChart(canvasId, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [{
+            label,
+            data: values,
+            backgroundColor: chartColors,
+            borderRadius: 10,
+            maxBarThickness: 42
+          }]
+        },
+        options: defaultChartOptions(true)
+      });
+    }
+
+    function createDoughnutChart(canvasId, rows, labelKey, valueKey) {
+      const labels = rows.map(row => row[labelKey]);
+      const values = rows.map(row => Number(row[valueKey] || 0));
+
+      createChart(canvasId, {
+        type: "doughnut",
+        data: {
+          labels,
+          datasets: [{
+            data: values,
+            backgroundColor: chartColors,
+            borderColor: "#ffffff",
+            borderWidth: 3
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: "bottom",
+              labels: { boxWidth: 12, boxHeight: 12, usePointStyle: true }
+            },
+            tooltip: {
+              callbacks: {
+                label: context => `${context.label}: ${formatNumber(context.raw)}`
+              }
+            }
+          },
+          cutout: "62%"
+        }
+      });
+    }
+
+    function createChart(canvasId, config) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas || typeof Chart === "undefined") return;
+
+      if (chartInstances[canvasId]) {
+        chartInstances[canvasId].destroy();
+      }
+
+      chartInstances[canvasId] = new Chart(canvas, config);
+    }
+
+    function defaultChartOptions(showCurrencyTooltip) {
+      return {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: context => {
+                const value = context.raw || 0;
+                return showCurrencyTooltip ? formatCurrency(value) : formatNumber(value);
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            grid: { display: false },
+            ticks: { color: "#64748b" }
+          },
+          y: {
+            beginAtZero: true,
+            grid: { color: "#e5e7eb" },
+            ticks: {
+              color: "#64748b",
+              callback: value => compactNumber(value)
+            }
+          }
+        }
+      };
+    }
+
+    function renderTables(data) {
+      const charts = data.charts || {};
+      const tables = data.tables || {};
+
+      renderTopProducts(charts.topProducts || []);
+      renderLowStock(tables.lowStockItems || []);
+      renderRecentSales(tables.recentSales || []);
+    }
+
+    function renderTopProducts(rows) {
+      const topRows = rows.slice(0, 10).map(row => ({
+        "제품명": row.productName,
+        "카테고리": row.category,
+        "판매수량": formatNumber(row.quantity),
+        "판매금액": formatCurrency(row.amount)
+      }));
+
+      renderTable("topProductsTable", topRows, ["제품명", "카테고리", "판매수량", "판매금액"], ["판매수량", "판매금액"]);
+    }
+
+    function renderLowStock(rows) {
+      const displayRows = rows.slice(0, 10).map(row => {
+        const status = row["재고상태"] || getStockStatus(row);
+        return {
+          "제품명": row["제품명"] || row["상품명"] || "-",
+          "현재재고": formatNumber(row["현재재고"]),
+          "안전재고": formatNumber(row["안전재고"]),
+          "창고": row["창고"] || "-",
+          "재고상태": stockBadge(status)
+        };
+      });
+
+      renderTable("lowStockTable", displayRows, ["제품명", "현재재고", "안전재고", "창고", "재고상태"], ["현재재고", "안전재고"], true);
+    }
+
+    function renderRecentSales(rows) {
+      const displayRows = rows.slice(0, 10).map(row => ({
+        "주문일자": row["주문일자"] || "-",
+        "제품명": row["제품명"] || "-",
+        "카테고리": row["카테고리"] || "-",
+        "판매채널": row["판매채널"] || "-",
+        "지역": row["지역"] || "-",
+        "수량": formatNumber(row["수량"]),
+        "판매금액": formatCurrency(row["판매금액"])
+      }));
+
+      renderTable("recentSalesTable", displayRows, ["주문일자", "제품명", "카테고리", "판매채널", "지역", "수량", "판매금액"], ["수량", "판매금액"]);
+    }
+
+    function renderTable(targetId, rows, headers, numberHeaders = [], allowHtml = false) {
+      const target = document.getElementById(targetId);
+
+      if (!rows.length) {
+        target.className = "empty";
+        target.innerHTML = "표시할 데이터가 없습니다.";
+        return;
+      }
+
+      target.className = "table-wrap";
+      target.innerHTML = `
+        <table>
+          <thead>
+            <tr>${headers.map(header => `<th>${escapeHtml(header)}</th>`).join("")}</tr>
+          </thead>
+          <tbody>
+            ${rows.map(row => `
+              <tr>
+                ${headers.map(header => {
+                  const value = row[header] === undefined || row[header] === null ? "" : row[header];
+                  const className = numberHeaders.includes(header) ? "num" : "";
+                  const cell = allowHtml && header === "재고상태" ? value : escapeHtml(String(value));
+                  return `<td class="${className}">${cell}</td>`;
+                }).join("")}
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function getStockStatus(row) {
+      const current = Number(row["현재재고"] || 0);
+      const safe = Number(row["안전재고"] || 0);
+
+      if (current <= safe) return "위험";
+      if (current < safe * 1.5) return "주의";
+      return "정상";
+    }
+
+    function stockBadge(status) {
+      const clean = String(status || "-").trim();
+      let type = "success";
+
+      if (clean.includes("위험") || clean.includes("부족")) type = "danger";
+      else if (clean.includes("주의")) type = "warning";
+
+      return `<span class="badge ${type}">${escapeHtml(clean)}</span>`;
+    }
+
+    function formatCurrency(value) {
+      const number = Number(value || 0);
+      return number.toLocaleString("ko-KR") + "원";
+    }
+
+    function formatNumber(value) {
+      const number = Number(value || 0);
+      return number.toLocaleString("ko-KR");
+    }
+
+    function compactNumber(value) {
+      const number = Number(value || 0);
+      if (Math.abs(number) >= 100000000) return (number / 100000000).toFixed(1).replace(".0", "") + "억";
+      if (Math.abs(number) >= 10000) return (number / 10000).toFixed(1).replace(".0", "") + "만";
+      return number.toLocaleString("ko-KR");
+    }
+
+    function formatDateTime(value) {
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return String(value || "-");
+
+      return new Intl.DateTimeFormat("ko-KR", {
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit"
+      }).format(date);
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+  </script>
+</body>
+</html>
